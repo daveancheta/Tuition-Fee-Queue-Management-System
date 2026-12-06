@@ -200,7 +200,7 @@ function App() {
   }
   if (!user) return <LoginScreen expired={expired} onLogin={role => { setUser({ name: 'Maria Santos', role }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
   return (
-    <div className={`min-h-screen overflow-x-hidden bg-surface font-sans text-ink ${view === 'Queue Display' ? 'queue-display-dark' : ''} ${fullscreen && view === 'Queue Display' ? 'queue-display-tv' : ''}`}>
+    <div className={`min-h-screen overflow-x-hidden bg-surface font-sans text-ink ${fullscreen && view === 'Queue Display' ? 'queue-display-tv' : ''}`}>
       {!fullscreen && <Sidebar items={user.role === 'Admin' ? adminNavigation : cashierNavigation} activeView={view} mobileOpen={mobileNav} onNavigate={navigate} onHelp={() => setNotice('For assistance, visit the Accounting Office, Ground Floor, or call (02) 8734-5601.')} />}
       <div className={!fullscreen ? 'md:ml-[72px] lg:ml-[238px]' : ''}>
         <header className={`flex min-h-[88px] items-center justify-between gap-4 border-b border-line bg-surface-raised px-5 md:px-8 ${fullscreen && view === 'Queue Display' ? 'hidden' : ''}`}>
