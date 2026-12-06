@@ -1,7 +1,149 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', sans-serif;
-  --breakpoint-md: 50rem;
+  --font-sans: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --breakpoint-md: 48rem;
+  --color-surface: #f4f3ee;
+  --color-surface-raised: #fffefa;
+  --color-surface-inset: #ebe9e1;
+  --color-ink: #182a3b;
+  --color-ink-muted: #586570;
+  --color-line: #d9d8d0;
+  --color-brand: #183452;
+  --color-brand-deep: #10283f;
+  --color-brand-mid: #315675;
+  --color-brand-soft: #6f8ba0;
+  --color-brand-wash: #e9eff2;
+  --color-brand-tint: #dce6eb;
+  --color-brand-line: #c4d3dc;
+  --color-accent: #75520c;
+  --color-accent-bright: #b18422;
+  --color-accent-wash: #f3ead0;
+  --color-focus: #176087;
+  --color-waiting: #75520c;
+  --color-waiting-wash: #f3ead0;
+  --color-serving: #183452;
+  --color-serving-wash: #e9eff2;
+  --color-completed: #28604c;
+  --color-completed-wash: #e3eee8;
+  --color-skipped: #824a24;
+  --color-skipped-wash: #f3e9df;
+  --color-cancelled: #873e3e;
+  --color-cancelled-wash: #f3e5e2;
+  --color-priority: #75520c;
+  --color-priority-wash: #f3ead0;
+  --radius-card: 0.5rem;
+  --radius-control: 0.375rem;
+  --shadow-panel: 0 1px 2px rgb(24 42 59 / 8%), 0 8px 22px rgb(24 42 59 / 4%);
+  --shadow-dialog: 0 18px 56px rgb(16 40 63 / 20%);
 }
+
+@layer base {
+  html { background: var(--color-surface); }
+  body { margin: 0; background: var(--color-surface); color: var(--color-ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums lining-nums; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  ::selection { background: var(--color-brand-tint); color: var(--color-brand-deep); }
+}
+
+@layer utilities {
+  .text-display { font-family: var(--font-display); font-size: clamp(2rem, 5vw, 3.5rem); line-height: .95; letter-spacing: -.02em; }
+  .text-title { font-size: clamp(1.375rem, 2.5vw, 1.875rem); line-height: 1.15; }
+  .text-caption { font-size: .8125rem; line-height: 1.35; }
+  .tabular-nums { font-variant-numeric: tabular-nums lining-nums; }
+  .badge-neutral { background: var(--color-surface-inset); color: var(--color-ink); }
+  .badge-waiting { background: var(--color-waiting-wash); color: var(--color-waiting); }
+  .badge-serving { background: var(--color-serving-wash); color: var(--color-serving); }
+  .badge-completed { background: var(--color-completed-wash); color: var(--color-completed); }
+  .badge-skipped { background: var(--color-skipped-wash); color: var(--color-skipped); }
+  .badge-cancelled { background: var(--color-cancelled-wash); color: var(--color-cancelled); }
+  .badge-priority { background: var(--color-priority-wash); color: var(--color-priority); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+.queue-display-dark {
+  color-scheme: dark;
+  --color-surface: #07131e;
+  --color-surface-raised: #102330;
+  --color-surface-inset: #1a3240;
+  --color-ink: #f7f4ec;
+  --color-ink-muted: #cad4d6;
+  --color-line: #344b58;
+  --color-brand: #102a3a;
+  --color-brand-deep: #06131d;
+  --color-brand-mid: #2f586c;
+  --color-brand-soft: #c1d0d7;
+  --color-brand-wash: #183241;
+  --color-brand-tint: #254456;
+  --color-brand-line: #3a586a;
+  --color-accent: #e2bd68;
+  --color-accent-bright: #d8b44c;
+  --color-accent-wash: #392f1a;
+  --color-focus: #8dc7dd;
+  --color-waiting: #efd17f;
+  --color-waiting-wash: #392f1a;
+  --color-serving: #e5eff3;
+  --color-serving-wash: #1c3747;
+  --color-completed: #b2d7c2;
+  --color-completed-wash: #183b32;
+  --color-skipped: #efc5a0;
+  --color-skipped-wash: #3e2d20;
+  --color-cancelled: #f0b6b1;
+  --color-cancelled-wash: #402524;
+  --color-priority: #efd17f;
+  --color-priority-wash: #392f1a;
+}
+
+.queue-display-tv .text-caption,
+.queue-display-tv .text-xs,
+.queue-display-tv .text-sm { font-size: clamp(1.75rem, 1.8vw, 2.25rem); line-height: 1.25; }
+.queue-display-tv .text-lg { font-size: clamp(2.125rem, 2.5vw, 3rem); }
+.queue-display-tv .text-xl { font-size: clamp(2.5rem, 3vw, 3.5rem); }
+.queue-display-dark .ticket-number.text-brand { color: var(--color-ink); }
+.queue-display-dark .ticket-called { animation: ticket-call .22s ease-out; }
+svg circle:focus-visible { outline: none; stroke: var(--color-focus); stroke-width: 4; }
+@keyframes ticket-call { from { transform: scale(.96); } to { transform: scale(1); } }
+
+@media (max-width: 899px) {
+  .queue-table, .queue-table tbody { display: block; width: 100%; }
+  .queue-table thead { display: none; }
+  .queue-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .5rem; border-top: 1px solid var(--color-line); padding: .75rem; }
+  .queue-table td { min-width: 0; padding: .5rem; overflow-wrap: anywhere; white-space: normal; }
+  .queue-table td::before { display: block; margin-bottom: .2rem; color: var(--color-ink-muted); font-size: .75rem; font-weight: 600; }
+  .queue-table td:nth-child(1)::before { content: 'Queue ticket'; }
+  .queue-table td:nth-child(2)::before { content: 'Student'; }
+  .queue-table td:nth-child(3)::before { content: 'Student ID'; }
+  .queue-table td:nth-child(4)::before { content: 'Level'; }
+  .queue-table td:nth-child(5)::before { content: 'Transaction'; }
+  .queue-table td:nth-child(6)::before { content: 'Lane'; }
+  .queue-table td:nth-child(7)::before { content: 'Time issued'; }
+  .queue-table td:nth-child(8)::before { content: 'Status'; }
+  .queue-table td:nth-child(9) { grid-column: 1 / -1; }
+  .queue-table td:nth-child(9)::before { content: 'Actions'; }
+  .queue-table td:nth-child(9) > div { flex-wrap: wrap; }
+  .waiting-queue-table, .waiting-queue-table tbody { display: block; width: 100%; }
+  .waiting-queue-table thead { display: none; }
+  .waiting-queue-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--color-line); padding: .5rem; }
+  .waiting-queue-table td { min-width: 0; padding: .5rem; overflow-wrap: anywhere; white-space: normal; }
+  .waiting-queue-table td::before { display: block; margin-bottom: .2rem; color: var(--color-ink-muted); font-size: .75rem; font-weight: 600; }
+  .waiting-queue-table td:nth-child(1)::before { content: 'Queue ticket'; }
+  .waiting-queue-table td:nth-child(2)::before { content: 'Student ID'; }
+  .waiting-queue-table td:nth-child(3)::before { content: 'Level'; }
+  .waiting-queue-table td:nth-child(4)::before { content: 'Transaction'; }
+  .waiting-queue-table td:nth-child(5)::before { content: 'Time issued'; }
+  .waiting-queue-table td:nth-child(6)::before { content: 'Status'; }
+}
+
+@media print {
+  body * { visibility: hidden !important; }
+  .thermal-ticket, .thermal-ticket * { visibility: visible !important; }
+  .thermal-ticket { position: absolute; inset: 0 auto auto 0; width: 76mm; margin: 0; border: 0 !important; box-shadow: none !important; color: #111; background: white; font-family: 'Courier New', monospace; }
+  .thermal-ticket button { display: none !important; }
+}
+
