@@ -12,6 +12,7 @@ import SelfServiceKioskView from './features/self-service-kiosk/SelfServiceKiosk
 import DashboardView from './features/dashboard/DashboardView';
 import PriorityCounterView from './features/priority-counter/PriorityCounterView';
 import Icon from './components/ui/Icon';
+import Sidebar from './components/ui/Sidebar';
 import CounterCard from './components/ui/CounterCard';
 import { button, panel } from './lib/styles';
 import { formatTime } from './lib/formatters';
@@ -200,18 +201,7 @@ function App() {
   if (!user) return <LoginScreen expired={expired} onLogin={role => { setUser({ name: 'Maria Santos', role }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
   return (
     <div className={`min-h-screen overflow-x-hidden bg-surface font-sans text-ink ${view === 'Queue Display' ? 'queue-display-dark' : ''} ${fullscreen && view === 'Queue Display' ? 'queue-display-tv' : ''}`}>
-      {!fullscreen && <aside className={`${mobileNav ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-[238px] flex-col overflow-y-auto border-r border-line bg-surface-raised md:w-[72px] md:items-center lg:w-[238px] lg:items-stretch lg:flex`}>
-        <div className="flex h-[88px] items-center gap-3 border-b border-line px-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-accent-bright bg-brand text-white"><Icon name="school" className="h-7 w-7"/></div>
-          <div className="hidden lg:block"><div className="text-[15px] font-extrabold leading-tight tracking-tight text-brand">NATIONAL TEACHERS<br/>COLLEGE</div><div className="mt-1 text-xs tracking-[.13em] text-ink-muted">EXCELLENCE SINCE 1928</div></div>
-        </div>
-        <div className="px-6 pb-4 pt-8 text-xs font-semibold tracking-[.13em] text-ink-muted">WORKSPACE</div>
-        <nav className="space-y-2 px-4" aria-label="Main navigation">
-          {(user.role === 'Admin' ? adminNavigation : cashierNavigation).map(item => <button key={item.name} title={item.name} onClick={() => navigate(item.name)} aria-label={item.name} aria-current={view === item.name ? 'page' : undefined} className={`${button} w-full justify-start px-3 md:justify-center lg:justify-start ${view === item.name ? 'bg-brand text-white shadow-md' : 'text-ink-muted hover:bg-surface-inset'}`}><Icon name={item.icon}/><span className="hidden lg:inline">{item.name}</span>{view === item.name && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-accent-bright"/>}</button>)}
-        </nav>
-        <div className="mx-5 mt-9 rounded-md border border-brand-line bg-brand-wash p-4"><div className="flex items-center gap-2 text-sm font-semibold text-brand"><span className="h-2 w-2 rounded-full bg-completed"/>Queue system online</div><p className="mt-2 text-xs leading-5 text-ink-muted">Cashier availability is updated<br/>across your workspace.</p><div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-ink-muted"><span className="h-1.5 w-1.5 rounded-full bg-completed"/>{activeCounters.length} of {counters.length} counters active</div></div>
-        <div className="mt-auto p-5"><button title="Help & support" aria-label="Help & support" onClick={() => setNotice('For assistance, visit the Accounting Office, Ground Floor, or call (02) 8734-5601.')} className={`${button} mt-4 w-full justify-start px-1 text-ink-muted md:justify-center lg:justify-start`}><Icon name="help"/><span className="hidden lg:inline">Help & support</span><Icon name="chevron" className="ml-auto hidden h-4 w-4 lg:block"/></button><p className="mt-4 hidden border-t border-line pt-5 text-xs text-ink-muted lg:block">NTC Queue Management · v1.0</p></div>
-      </aside>}
+      {!fullscreen && <Sidebar items={user.role === 'Admin' ? adminNavigation : cashierNavigation} activeView={view} mobileOpen={mobileNav} onNavigate={navigate} onHelp={() => setNotice('For assistance, visit the Accounting Office, Ground Floor, or call (02) 8734-5601.')} />}
       <div className={!fullscreen ? 'md:ml-[72px] lg:ml-[238px]' : ''}>
         <header className={`flex min-h-[88px] items-center justify-between gap-4 border-b border-line bg-surface-raised px-5 md:px-8 ${fullscreen && view === 'Queue Display' ? 'hidden' : ''}`}>
           <div className="flex items-center gap-3"><button aria-label="Toggle navigation" className={`${button} px-2 lg:hidden`} onClick={() => setMobileNav(!mobileNav)}><Icon name="menu"/></button><div><p className="text-sm font-semibold text-ink">Tuition Fee Queue Management</p><p className="mt-1 text-xs text-ink-muted">Accounting & Cashier’s Office</p></div></div>
