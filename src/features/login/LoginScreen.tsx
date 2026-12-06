@@ -48,8 +48,6 @@ export default function LoginScreen({ expired, onLogin }: { expired: boolean; on
             <button disabled={loading || !resetValue.trim()} aria-busy={loading} className={`${button} min-h-12 w-full bg-brand text-white`}>{loading ? 'Sending…' : 'Send Reset Link'}</button><button type="button" disabled={loading} onClick={() => { setMode('login'); setSent(false); }} className={`${button} mt-3 w-full text-brand`}>← Back to Login</button>
           </form>}
         </section>
-        <div className="mt-5 rounded-md border border-brand-line bg-brand-wash p-4 text-sm leading-6 text-brand"><p className="font-semibold">Try the prototype</p><p>Admin: <strong>admin</strong> or <strong>NTC-001</strong><br/>Cashier: <strong>cashier</strong> or <strong>NTC-002</strong><br/>Password: <strong>demo123</strong></p><p className="mt-2 text-xs leading-5 text-ink-muted">Mock login only. Remember me saves your username and role on this device, not your password or session.</p></div>
-        <p className="mt-6 text-center text-xs leading-5 text-ink-muted">© {new Date().getFullYear()} National Teachers College<br/>For authorized school personnel · UI prototype</p>
       </div>
     </main>
   </div>;
