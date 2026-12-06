@@ -1,0 +1,10 @@
+import type { Counter } from '../../data/types';
+import Icon from './Icon';
+import { button, panel } from '../../lib/styles';
+
+export default function CounterCard({ counter, large = false, showAction = true, called = false, serviceMinutes, onCall }: { counter: Counter; large?: boolean; showAction?: boolean; called?: boolean; serviceMinutes?: number; onCall: () => void }) {
+  return <div className={`${panel} overflow-hidden ${counter.priority ? 'border-accent-bright' : ''}`}>
+    <div className={`flex items-center justify-between border-b px-5 py-3 ${counter.priority ? 'border-accent-bright bg-priority-wash' : 'border-line bg-surface-raised/60'}`}><h3 className="text-sm font-semibold text-ink-muted">Counter {counter.id}</h3><span className={`flex items-center gap-1.5 text-xs font-medium ${counter.priority ? 'text-priority' : 'text-completed'}`}><span className={`h-1.5 w-1.5 rounded-full ${counter.priority ? 'bg-accent-bright' : 'bg-completed'}`}/>{counter.priority ? 'Priority lane' : 'Serving'}</span></div>
+    <div className={`p-5 ${large ? 'py-9 text-center' : ''}`}><p className="text-xs text-ink-muted">Now serving</p><div className={`ticket-number mt-1 font-display font-semibold tracking-tight tabular-nums ${called ? 'ticket-called' : ''} ${large ? 'text-[clamp(5rem,10vw,10rem)] leading-none' : 'text-4xl'} ${counter.priority ? 'text-priority' : 'text-brand'}`}>{counter.number || '—'}</div><div className={`mt-2 flex items-center gap-2 text-xs text-ink-muted ${large ? 'justify-center' : ''}`}>{!large && <span>{counter.name}<span className="mx-2 text-line">|</span></span>}<span>{counter.transaction || 'Waiting for next student'}</span></div>{serviceMinutes !== undefined && counter.number && <p className="mt-3 text-xs text-ink-muted">Serving for {serviceMinutes} min</p>}{showAction && <button onClick={onCall} className={`${button} mt-4 w-full border border-line bg-surface-raised text-brand`}>Call next<Icon name="chevron" className="h-3.5 w-3.5"/></button>}</div>
+  </div>;
+}

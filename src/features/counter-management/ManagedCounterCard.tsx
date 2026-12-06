@@ -1,0 +1,20 @@
+import type { Counter } from '../../data/types';
+import Icon from '../../components/ui/Icon';
+import { cashierNames } from '../../data/seed';
+import { button, panel } from '../../lib/styles';
+
+export default function ManagedCounterCard({ counter, onCall, onToggle, onComplete, onAssign }: { counter: Counter; onCall: () => void; onToggle: () => void; onComplete: () => void; onAssign: (name: string) => void }) {
+  const active = counter.status === 'Active';
+  return <section className={`${panel} min-w-0 overflow-hidden`}>
+    <div className="flex items-center justify-between border-b border-line bg-surface-raised px-5 py-4"><h2 className="font-semibold text-ink">Counter {counter.id}{counter.priority && <span className="ml-2 text-xs text-priority">★ Priority</span>}</h2><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${active ? 'bg-completed-wash text-completed' : counter.status === 'On Break' ? 'bg-priority-wash text-priority' : 'bg-surface-inset text-ink-muted'}`}>{counter.status}</span></div>
+    <div className="p-5"><div className="mb-5 flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-wash text-sm font-bold text-brand">{counter.name ? counter.name.split(' ').map(name => name[0]).slice(0, 2).join('') : '—'}</div><div><p className="text-sm font-semibold">{counter.name || 'No cashier assigned'}</p><p className="mt-1 text-xs text-ink-muted">{active ? 'Ready to serve students' : 'Counter is not accepting tickets'}</p></div></div>
+      <label className="mb-2 block text-sm font-medium text-ink-muted" htmlFor={`cashier-${counter.id}`}>Assign Cashier</label><select id={`cashier-${counter.id}`} value={counter.name} onChange={event => onAssign(event.target.value)} className="min-h-11 w-full rounded-md border border-line bg-surface-raised px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><option value="">Select a cashier</option>{cashierNames.map(name => <option key={name}>{name}</option>)}</select>
+      <div className="my-5 rounded-md bg-surface-inset p-4"><p className="text-sm text-ink-muted">Current ticket</p><p className="mt-1 font-display text-4xl font-semibold tabular-nums text-ink">{counter.number || '—'}</p></div>
+      <dl className="grid grid-cols-2 gap-3"><div><dt className="text-sm text-ink-muted">Tickets served today</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{counter.served}</dd></div><div><dt className="text-sm text-ink-muted">Avg. service time</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{counter.average ? `${counter.average} min` : '—'}</dd></div></dl>
+      <div className="mb-5 mt-5"><div className="mb-2 flex justify-between text-sm text-ink-muted"><span>Utilization</span><strong className="text-brand">{counter.utilization}%</strong></div><div role="progressbar" aria-label={`Counter ${counter.id} utilization`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={counter.utilization} className="h-2 overflow-hidden rounded-full bg-surface-inset"><div className={`h-full rounded-full ${counter.priority ? 'bg-accent-bright' : 'bg-brand'}`} style={{ width: `${counter.utilization}%` }}/></div></div>
+      <button onClick={onCall} disabled={!active} className={`${button} mb-3 min-h-12 w-full bg-brand text-white`}><Icon name="ticket" className="h-4 w-4"/>Call next</button>
+      {counter.number && <button onClick={onComplete} className={`${button} mb-3 w-full border border-line text-brand`}><Icon name="check" className="h-4 w-4"/>Complete current ticket</button>}
+      <button onClick={onToggle} aria-pressed={active} aria-label={`${active ? 'Close' : 'Open'} Counter ${counter.id}`} className={`${button} w-full justify-between border border-line`}><span>{active ? 'Counter open' : 'Open counter'}</span><span className={`flex h-6 w-11 items-center rounded-full p-1 ${active ? 'bg-brand' : 'bg-surface-inset'}`}><span className={`h-4 w-4 rounded-full bg-surface-raised transition-transform ${active ? 'translate-x-5' : ''}`}/></span></button>
+    </div>
+  </section>;
+}
