@@ -24,7 +24,8 @@ const servedBase = transactions.reduce((sum, item) => sum + item.count, 0);
 const adminNavigation: { name: string; icon: IconName }[] = [
   { name: 'Dashboard', icon: 'grid' }, { name: 'Queue Display', icon: 'screen' },
   { name: 'Counter Management', icon: 'users' }, { name: 'Priority Counter', icon: 'school' },
-  { name: 'Queue List', icon: 'menu' }, { name: 'Recommendations', icon: 'activity' }, { name: 'Settings', icon: 'help' },
+  { name: 'Queue List', icon: 'menu' }, { name: 'Self-Service Kiosk', icon: 'screen' },
+  { name: 'Recommendations', icon: 'activity' }, { name: 'Settings', icon: 'help' },
 ];
 const cashierNavigation: { name: string; icon: IconName }[] = [{ name: 'My Counter', icon: 'screen' }, { name: 'Queue List', icon: 'menu' }, { name: 'Priority Counter', icon: 'school' }];
 
@@ -45,6 +46,7 @@ function App() {
   const [student, setStudent] = useState('');
   const [level, setLevel] = useState('College');
   const [transaction, setTransaction] = useState('Tuition Payment');
+  const [otherTransaction, setOtherTransaction] = useState('');
   const [priority, setPriority] = useState(false);
   const [kioskStep, setKioskStep] = useState(0);
   const [receipt, setReceipt] = useState<Ticket | null>(null);
@@ -64,7 +66,7 @@ function App() {
     if (view !== 'Self-Service Kiosk') return;
     let timer = window.setTimeout(resetKiosk, 120000);
     const refresh = () => { window.clearTimeout(timer); timer = window.setTimeout(resetKiosk, 120000); };
-    function resetKiosk() { setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setPriority(false); setKioskStep(0); setReceipt(null); }
+    function resetKiosk() { setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setOtherTransaction(''); setPriority(false); setKioskStep(0); setReceipt(null); }
     window.addEventListener('pointerdown', refresh);
     window.addEventListener('keydown', refresh);
     return () => { window.clearTimeout(timer); window.removeEventListener('pointerdown', refresh); window.removeEventListener('keydown', refresh); };
@@ -180,7 +182,7 @@ function App() {
     e.preventDefault();
     const allNumbers = records.map(r => r.number);
     const max = Math.max(0, ...allNumbers.filter(n => n.startsWith(priority ? 'P' : 'R')).map(n => Number(n.slice(2))));
-    const ticket = { number: `${priority ? 'P' : 'R'}-${String(max + 1).padStart(3, '0')}`, student, level, transaction, priority, time };
+    const ticket = { number: `${priority ? 'P' : 'R'}-${String(max + 1).padStart(3, '0')}`, student, level, transaction: transaction === 'Other' && otherTransaction.trim() ? `Other: ${otherTransaction.trim()}` : transaction, priority, time };
     setTickets(t => [...t, ticket]); setReceipt(ticket);
     setRecords(current => [...current, { ...ticket, name: 'Walk-in student', status: 'Waiting' }]);
   }
@@ -236,7 +238,7 @@ function App() {
           }}/>}
 
           {view === 'Priority Counter' && <PriorityCounterView counter={priorityCounter} tickets={priorityTickets} activity={priorityLog} onCallNext={() => callNext(priorityCounter.id)} onRecall={() => logPriority(`${priorityCounter.number}, please proceed to Priority Counter ${priorityCounter.id}. Recalled.`)} onSkip={skipPriority} onComplete={() => completeCounter(priorityCounter.id)}/>}
-          {view === 'Self-Service Kiosk' && <SelfServiceKioskView student={student} setStudent={setStudent} level={level} setLevel={setLevel} transaction={transaction} setTransaction={setTransaction} priority={priority} setPriority={setPriority} receipt={receipt} step={kioskStep} setStep={setKioskStep} transactions={transactions} tickets={tickets} now={now} onGenerate={generateTicket} onNewTicket={() => { setReceipt(null); setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setPriority(false); setKioskStep(0); }}/>}
+          {view === 'Self-Service Kiosk' && <SelfServiceKioskView student={student} setStudent={setStudent} level={level} setLevel={setLevel} transaction={transaction} setTransaction={setTransaction} otherTransaction={otherTransaction} setOtherTransaction={setOtherTransaction} priority={priority} setPriority={setPriority} receipt={receipt} step={kioskStep} setStep={setKioskStep} transactions={transactions} tickets={tickets} now={now} onGenerate={generateTicket} onNewTicket={() => { setReceipt(null); setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setOtherTransaction(''); setPriority(false); setKioskStep(0); }}/>}
           <footer className="mt-7 flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-xs text-ink-muted"><span>© {now.getFullYear()} National Teachers College. All rights reserved.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-completed"/>UI prototype · Session-only mock data</span></footer>
         </main>
       </div>
