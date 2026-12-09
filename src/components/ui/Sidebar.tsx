@@ -17,7 +17,7 @@ export default function Sidebar({ items, activeView, mobileOpen, onNavigate, onH
     {mobileOpen && <button aria-label="Close navigation" onClick={() => onNavigate(activeView)} className="fixed inset-0 z-40 bg-ink/45 md:hidden"/>}
     <aside data-sidebar="sidebar" className={`${mobileOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-50 w-[272px] flex-col border-r border-line bg-surface-raised text-ink shadow-panel transition-[width,transform] duration-200 md:flex md:w-[72px] md:shadow-none lg:w-[256px]`}>
       <div className="flex h-[88px] shrink-0 items-center gap-3 border-b border-line px-5 md:justify-center md:px-0 lg:justify-start lg:px-5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-accent bg-brand text-white"><Icon name="school" className="h-6 w-6"/></div>
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white p-0.5"><img src="/ntc-logo.png" alt="" className="h-full w-full object-contain"/></div>
         <div className="min-w-0 md:hidden lg:block"><div className="text-sm font-extrabold leading-tight tracking-tight text-brand">NATIONAL TEACHERS<br/>COLLEGE</div><div className="mt-1 text-[10px] tracking-[.12em] text-ink-muted">EXCELLENCE SINCE 1928</div></div>
       </div>
       <div className="px-5 pb-3 pt-7 text-[11px] font-semibold uppercase tracking-[.13em] text-ink-muted md:hidden lg:block">Workspace</div>
