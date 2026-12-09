@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Counter, IconName, Role, Ticket, TicketRecord, TicketStatus } from './data/types';
+import type { Counter, CrudLogEntry, CrudOperation, IconName, Role, Ticket, TicketRecord, TicketStatus } from './data/types';
 import { hourly, initialCounters, initialRecords, initialTickets, transactions } from './data/seed';
 import LoginScreen from './features/login/LoginScreen';
 import QueueDisplayView from './features/queue-display/QueueDisplayView';
@@ -11,6 +11,7 @@ import MyCounterView from './features/my-counter/MyCounterView';
 import SelfServiceKioskView from './features/self-service-kiosk/SelfServiceKioskView';
 import DashboardView from './features/dashboard/DashboardView';
 import PriorityCounterView from './features/priority-counter/PriorityCounterView';
+import HistoryLogsView from './features/crud-logs/HistoryLogsView';
 import Icon from './components/ui/Icon';
 import Sidebar from './components/ui/Sidebar';
 import CounterCard from './components/ui/CounterCard';
@@ -25,7 +26,7 @@ const adminNavigation: { name: string; icon: IconName }[] = [
   { name: 'Dashboard', icon: 'grid' }, { name: 'Queue Display', icon: 'screen' },
   { name: 'Counter Management', icon: 'users' }, { name: 'Priority Counter', icon: 'school' },
   { name: 'Queue List', icon: 'menu' }, { name: 'Self-Service Kiosk', icon: 'screen' },
-  { name: 'Recommendations', icon: 'activity' }, { name: 'Settings', icon: 'help' },
+  { name: 'History Logs', icon: 'history' }, { name: 'Recommendations', icon: 'activity' }, { name: 'Settings', icon: 'help' },
 ];
 const cashierNavigation: { name: string; icon: IconName }[] = [{ name: 'My Counter', icon: 'screen' }, { name: 'Queue List', icon: 'menu' }, { name: 'Priority Counter', icon: 'school' }];
 
@@ -56,11 +57,15 @@ function App() {
   const [calledTicket, setCalledTicket] = useState('');
   const [priorityLog, setPriorityLog] = useState<{ message: string; time: string }[]>([]);
   const [records, setRecords] = useState(initialRecords);
+  const [crudLogs, setCrudLogs] = useState<CrudLogEntry[]>(() => {
+    try { const saved = localStorage.getItem('ntc-crud-logs'); return saved ? JSON.parse(saved) as CrudLogEntry[] : []; } catch { return []; }
+  });
   const [queueSearch, setQueueSearch] = useState('');
   const [queueStatus, setQueueStatus] = useState('All');
   const [queuePage, setQueuePage] = useState(1);
   const [queueSort, setQueueSort] = useState<{ key: 'number' | 'name' | 'student' | 'level' | 'transaction' | 'time' | 'status'; direction: 'ascending' | 'descending' }>({ key: 'time', direction: 'ascending' });
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => { try { localStorage.setItem('ntc-crud-logs', JSON.stringify(crudLogs)); } catch { /* Logs remain available for this visit if browser storage is unavailable. */ } }, [crudLogs]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => {
     if (view !== 'Self-Service Kiosk') return;
@@ -102,6 +107,10 @@ function App() {
   });
   const pageCount = Math.max(1, Math.ceil(visibleRows.length / 5));
   const currentPage = Math.min(queuePage, pageCount);
+  function logCrud(operation: CrudOperation, entity: string, record: string, details: string, result: CrudLogEntry['result'] = 'Success', actor = user ? `${user.name} (${user.role})` : 'System') {
+    const entry: CrudLogEntry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, timestamp: new Date().toISOString(), operation, entity, record, result, actor, details };
+    setCrudLogs(current => [entry, ...current].slice(0, 1000));
+  }
   function archiveTicket(number: string, status: TicketStatus) {
     setRecords(current => current.map(r => r.number === number ? { ...r, status } : r));
   }
@@ -112,22 +121,29 @@ function App() {
   function ticketAction(record: TicketRecord, action: 'Call' | 'Skip' | 'Cancel') {
     if (action === 'Call') {
       const serving = counters.find(c => c.number === record.number);
-      if (serving) { setNotice(`${record.number}, please proceed to Counter ${serving.id}.`); return; }
+      if (serving) { logCrud('Read', 'Queue ticket', record.number, `Recall requested at Counter ${serving.id}.`); setNotice(`${record.number}, please proceed to Counter ${serving.id}.`); return; }
       const matching = activeCounters.filter(c => c.priority === record.priority && (user?.role !== 'Cashier' || c.id === (record.priority ? 3 : 1)));
       const counter = matching.find(c => !c.number) || matching[0];
-      if (!counter) { setNotice('Open a counter for this lane before calling a student.'); return; }
-      if (counter.number) { archiveTicket(counter.number, 'Completed'); setServed(s => s + 1); }
+      if (!counter) { logCrud('Update', 'Queue ticket', record.number, 'Could not call ticket because no active counter is available.', 'Blocked'); setNotice('Open a counter for this lane before calling a student.'); return; }
+      if (counter.number) {
+        archiveTicket(counter.number, 'Completed');
+        logCrud('Update', 'Queue ticket', counter.number, `Task completed at Counter ${counter.id}.`);
+        setServed(s => s + 1);
+      }
       setCounters(current => current.map(c => c.id === counter.id ? { ...c, number: record.number, transaction: record.transaction, priorityType: record.priorityType || 'Priority Student', served: c.served + (c.number ? 1 : 0) } : c));
       setServingSince(current => ({ ...current, [counter.id]: Date.now() }));
       flashCalledTicket(record.number);
       setTickets(current => current.filter(t => t.number !== record.number));
       archiveTicket(record.number, 'Now Serving');
+      logCrud('Update', 'Queue ticket', record.number, `Status changed to Now Serving at Counter ${counter.id}.`);
+      logCrud('Update', 'Counter', String(counter.id), `Started serving ticket ${record.number}.`);
       setNotice(`${record.number}, please proceed to Counter ${counter.id}.`);
       return;
     }
     setTickets(current => current.filter(t => t.number !== record.number));
     setCounters(current => current.map(c => c.number === record.number ? { ...c, number: '', transaction: '', priorityType: '' } : c));
     archiveTicket(record.number, action === 'Skip' ? 'Skipped' : 'Cancelled');
+    logCrud(action === 'Cancel' ? 'Delete' : 'Update', 'Queue ticket', record.number, action === 'Cancel' ? 'Removed from the active queue; retained in records.' : 'Marked as skipped and removed from the active queue.');
     setNotice(`${record.number} ${action === 'Skip' ? 'skipped. You can call this ticket again from the Skipped tab.' : 'cancelled and removed from the active queue.'}`);
   }
   function logPriority(message: string) {
@@ -137,6 +153,8 @@ function App() {
   function completeCounter(id: number) {
     const counter = counters.find(c => c.id === id);
     if (!counter?.number) return;
+    logCrud('Update', 'Queue ticket', counter.number, `Task completed at Counter ${id}.`);
+    logCrud('Update', 'Counter', String(id), `Cleared completed ticket ${counter.number}.`);
     archiveTicket(counter.number, 'Completed');
     setCounters(current => current.map(c => c.id === id ? { ...c, number: '', transaction: '', priorityType: '', served: c.served + 1 } : c));
     setServingSince(current => { const next = { ...current }; delete next[id]; return next; });
@@ -145,22 +163,28 @@ function App() {
   }
   function toggleCounter(id: number) {
     const counter = counters.find(c => c.id === id)!;
-    if (counter.status === 'Active' && counter.number) { setNotice('Complete the current ticket before closing this counter.'); return; }
-    if (!counter.name) { setNotice('Assign a cashier before opening this counter.'); return; }
-    if (counter.status !== 'Active' && counters.some(c => c.id !== id && c.name === counter.name && c.status === 'Active')) { setNotice('This cashier is already serving at another counter.'); return; }
+    if (counter.status === 'Active' && counter.number) { logCrud('Update', 'Counter', String(id), 'Could not close while a ticket is in service.', 'Blocked'); setNotice('Complete the current ticket before closing this counter.'); return; }
+    if (!counter.name) { logCrud('Update', 'Counter', String(id), 'Could not open counter because no cashier is assigned.', 'Blocked'); setNotice('Assign a cashier before opening this counter.'); return; }
+    if (counter.status !== 'Active' && counters.some(c => c.id !== id && c.name === counter.name && c.status === 'Active')) { logCrud('Update', 'Counter', String(id), 'Could not open because this cashier is active at another counter.', 'Blocked'); setNotice('This cashier is already serving at another counter.'); return; }
+    logCrud('Update', 'Counter', String(id), `${counter.status === 'Active' ? 'Closed' : 'Opened'} the counter.`);
     setCounters(current => current.map(c => c.id === id ? { ...c, status: c.status === 'Active' ? 'Offline' : 'Active', utilization: c.status === 'Active' ? 0 : 95 } : c));
   }
   function callNext(id: number) {
     const counter = counters.find(c => c.id === id)!;
-    if (counter.status !== 'Active') { setNotice('Open this counter before calling a student.'); return; }
+    if (counter.status !== 'Active') { logCrud('Update', 'Counter', String(id), 'Could not call next because the counter is not active.', 'Blocked'); setNotice('Open this counter before calling a student.'); return; }
     const next = tickets.find(t => counter.priority ? t.priority : !t.priority);
-    if (!next) { setNotice('No students waiting for this lane.'); return; }
-    if (counter.number) archiveTicket(counter.number, 'Completed');
+    if (!next) { logCrud('Read', 'Queue ticket', counter.priority ? 'Priority lane' : 'Regular lane', 'Checked for the next waiting ticket; queue is empty.'); setNotice('No students waiting for this lane.'); return; }
+    if (counter.number) {
+      archiveTicket(counter.number, 'Completed');
+      logCrud('Update', 'Queue ticket', counter.number, `Task completed at Counter ${id}.`);
+    }
     archiveTicket(next.number, 'Now Serving');
     setCounters(current => current.map(c => c.id === id ? { ...c, number: next.number, transaction: next.transaction, priorityType: next.priorityType || 'Priority Student', served: c.served + (c.number ? 1 : 0) } : c));
     setServingSince(current => ({ ...current, [id]: Date.now() }));
     flashCalledTicket(next.number);
     setTickets(current => current.filter(t => t.number !== next.number));
+    logCrud('Update', 'Queue ticket', next.number, `Status changed to Now Serving at Counter ${id}.`);
+    logCrud('Update', 'Counter', String(id), `Started serving ticket ${next.number}.`);
     if (counter.number) setServed(s => s + 1);
     if (counter.priority) logPriority(`${next.number}, please proceed to Counter ${id}.`);
     else setNotice(`${next.number}, please proceed to Counter ${id}.`);
@@ -171,11 +195,14 @@ function App() {
     archiveTicket(priorityCounter.number, 'Waiting');
     setTickets(current => [...current, skipped]);
     setCounters(current => current.map(c => c.priority ? { ...c, number: '', transaction: '', priorityType: '' } : c));
+    logCrud('Update', 'Queue ticket', skipped.number, 'Skipped and moved to the end of the priority queue.');
+    logCrud('Update', 'Counter', String(priorityCounter.id), `Cleared skipped ticket ${skipped.number}.`);
     logPriority(`${skipped.number} skipped and moved to the end of the priority queue.`);
   }
   function addCounter() {
     const id = Math.max(...counters.map(c => c.id)) + 1;
     setCounters(current => [...current, { id, number: '', name: '', transaction: '', priority: false, status: 'Offline', served: 0, average: 0, utilization: 0, priorityType: '' }]);
+    logCrud('Create', 'Counter', String(id), 'Added a new counter.');
     setNotice(`Counter ${id} added. Assign a cashier to get started.`);
   }
   function generateTicket(e: React.FormEvent) {
@@ -185,22 +212,42 @@ function App() {
     const ticket = { number: `${priority ? 'P' : 'R'}-${String(max + 1).padStart(3, '0')}`, student, level, transaction: transaction === 'Other' && otherTransaction.trim() ? `Other: ${otherTransaction.trim()}` : transaction, priority, time };
     setTickets(t => [...t, ticket]); setReceipt(ticket);
     setRecords(current => [...current, { ...ticket, name: 'Walk-in student', status: 'Waiting' }]);
+    logCrud('Create', 'Queue ticket', ticket.number, `${ticket.level}; ${ticket.transaction}.`, 'Success', 'Self-Service Kiosk');
   }
   function exportReport() {
     const csv = ['Ticket,Student ID,Level,Transaction,Priority,Time', ...filtered.map(t => [t.number, t.student, t.level, t.transaction, t.priority, t.time].join(','))].join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     const link = document.createElement('a'); link.href = url; link.download = 'ntc-queue-report.csv'; link.click(); URL.revokeObjectURL(url);
+    logCrud('Read', 'Queue report', 'CSV export', 'Exported the current queue report.');
     setNotice('Queue report downloaded.');
+  }
+  function exportHistoryLogs() {
+    const csv = ['Date and Time,User,Role,Action,Ticket No.,Counter,Details', ...crudLogs.map(entry => {
+      const userName = entry.actor.replace(/\s*\((Admin|Cashier)\)$/, '');
+      const action = entry.entity === 'Queue ticket' && entry.operation === 'Create' ? 'Ticket Generated' : entry.entity === 'Queue ticket' && entry.details.toLowerCase().includes('now serving') ? 'Ticket Called' : entry.entity === 'Queue ticket' && entry.details.toLowerCase().includes('completed') ? 'Completed' : entry.entity === 'Queue ticket' && entry.details.toLowerCase().includes('skipped') ? 'Skipped' : entry.entity === 'Counter' && entry.details.toLowerCase().includes('assigned') ? 'Cashier Assigned' : entry.operation;
+      const counter = entry.entity === 'Counter' ? `Counter ${entry.record}` : entry.details.match(/(?:at |to |from |Counter )(?:Counter )?(\d+)/i)?.[1] ? `Counter ${entry.details.match(/(?:at |to |from |Counter )(?:Counter )?(\d+)/i)?.[1]}` : '—';
+      return [entry.timestamp, userName, entry.actor.includes('(Cashier)') ? 'Cashier' : 'Admin', action, entry.entity === 'Queue ticket' && /^\w-\d+/.test(entry.record) ? entry.record : '—', counter, entry.details].map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
+    })].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'ntc-history-logs.csv'; link.click(); URL.revokeObjectURL(url);
+    setNotice('History logs exported.');
+  }
+  function openPriorityRecall() {
+    logCrud('Update', 'Queue ticket', priorityCounter.number, `Recall announcement sent from Priority Counter ${priorityCounter.id}.`);
+    logPriority(`${priorityCounter.number}, please proceed to Priority Counter ${priorityCounter.id}. Recalled.`);
   }
   const navigate = (name: string) => {
     const allowed = user?.role === 'Cashier' ? cashierNavigation.map(item => item.name) : [...adminNavigation.map(item => item.name), 'Self-Service Kiosk'];
     if (!allowed.includes(name)) return;
+    const readEntities: Record<string, [string, string]> = { Dashboard: ['Dashboard', 'Overview'], 'Queue Display': ['Queue', 'Display'], 'Counter Management': ['Counter', 'All counters'], 'Priority Counter': ['Queue ticket', 'Priority lane'], 'Queue List': ['Queue ticket', 'All tickets'], 'Self-Service Kiosk': ['Kiosk options', 'Transaction choices'], 'History Logs': ['Activity log', 'All records'], Recommendations: ['Recommendation', 'Current insights'], Settings: ['Settings', 'Workspace preferences'], 'My Counter': ['Counter', 'Assigned counter'] };
+    if (readEntities[name]) logCrud('Read', readEntities[name][0], readEntities[name][1], `Viewed ${name}.`);
     setView(name); setMobileNav(false); setFullscreen(false); setProfileOpen(false);
   };
   function endSession(isExpired = false) {
+    logCrud('Delete', 'Session', user?.name || 'Current session', isExpired ? 'Session ended from the expiry preview.' : 'User logged out.');
     setUser(null); setExpired(isExpired); setLogoutOpen(false); setProfileOpen(false); setMobileNav(false); setFullscreen(false); setNotice('');
   }
-  if (!user) return <LoginScreen expired={expired} onLogin={role => { setUser({ name: 'Maria Santos', role }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
+  if (!user) return <LoginScreen expired={expired} onLogin={role => { const actor = `Maria Santos (${role})`; logCrud('Create', 'Session', actor, `Signed in with ${role} role.`, 'Success', actor); logCrud('Read', role === 'Admin' ? 'Dashboard' : 'Counter', role === 'Admin' ? 'Overview' : 'Assigned counter', `Loaded ${role === 'Admin' ? 'Dashboard' : 'My Counter'} workspace.`, 'Success', actor); setUser({ name: 'Maria Santos', role }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
   return (
     <div className={`min-h-screen overflow-x-hidden bg-surface font-sans text-ink ${fullscreen && view === 'Queue Display' ? 'queue-display-tv' : ''}`}>
       {!fullscreen && <Sidebar items={user.role === 'Admin' ? adminNavigation : cashierNavigation} activeView={view} mobileOpen={mobileNav} onNavigate={navigate} onHelp={() => setNotice('For assistance, visit the Accounting Office, Ground Floor, or call (02) 8734-5601.')} />}
@@ -215,14 +262,14 @@ function App() {
         </header>
         <main className={fullscreen && view === 'Queue Display' ? 'mx-auto max-w-none p-5 md:p-8 xl:p-12' : 'mx-auto max-w-[1680px] p-5 md:p-8'}>
           <div className={`mb-7 flex flex-wrap items-center justify-between gap-4 ${fullscreen && view === 'Queue Display' ? 'hidden' : ''}`}>
-            <div><div className="mb-2 flex items-center gap-2 text-xs text-ink-muted">Workspace<Icon name="chevron" className="h-3 w-3"/><span className="text-brand">{view}</span></div><h1 className="text-title font-bold tracking-tight text-ink">{view === 'Queue List' ? 'Queue list' : view === 'Dashboard' ? 'Dashboard overview' : view === 'Queue Display' ? 'Queue display' : view === 'Counter Management' ? 'Counter management' : view === 'Priority Counter' ? 'Priority lane' : view === 'My Counter' ? 'My counter' : view}</h1><p className="mt-1.5 text-sm text-ink-muted">{view === 'Queue List' ? 'Review tickets, check wait status, and call students to an active counter.' : view === 'Dashboard' ? 'Queue length, counter availability, and student service at a glance.' : view === 'Queue Display' ? 'Now serving and next in line.' : view === 'Counter Management' ? 'Manage cashier assignments, availability, and daily performance.' : view === 'Priority Counter' ? 'Dedicated service for PWD, senior, pregnant, and emergency students.' : view === 'My Counter' ? 'Call the next student, complete service, and keep your lane moving.' : view === 'Recommendations' ? 'Staffing guidance based on queue volume and counter availability.' : view === 'Settings' ? 'Session and workspace preferences.' : 'Get your queue number for the Accounting & Cashier’s Office.'}</p></div>
-            {view === 'Dashboard' ? <div className="flex gap-3"><select aria-label="Report period" value={period} onChange={e => setPeriod(e.target.value)} className={`${button} border border-line bg-surface-raised`}><option>Today</option><option>This week</option><option>This month</option></select><button onClick={exportReport} className={`${button} bg-brand text-white hover:bg-brand-deep`}><Icon name="download" className="h-4 w-4"/>Export report</button></div> : view === 'Queue Display' && <button className={`${button} border border-line bg-surface-raised`} onClick={() => setFullscreen(!fullscreen)}><Icon name="screen"/>{fullscreen ? 'Exit display mode' : 'Display mode'}</button>}
+            <div><div className="mb-2 flex items-center gap-2 text-xs text-ink-muted">Workspace<Icon name="chevron" className="h-3 w-3"/><span className="text-brand">{view}</span></div><h1 className="text-title font-bold tracking-tight text-ink">{view === 'Queue List' ? 'Queue list' : view === 'Dashboard' ? 'Dashboard overview' : view === 'Queue Display' ? 'Queue display' : view === 'Counter Management' ? 'Counter management' : view === 'Priority Counter' ? 'Priority lane' : view === 'My Counter' ? 'My counter' : view}</h1><p className="mt-1.5 text-sm text-ink-muted">{view === 'Queue List' ? 'Review tickets, check wait status, and call students to an active counter.' : view === 'Dashboard' ? 'Queue length, counter availability, and student service at a glance.' : view === 'Queue Display' ? 'Now serving and next in line.' : view === 'Counter Management' ? 'Manage cashier assignments, availability, and daily performance.' : view === 'Priority Counter' ? 'Dedicated service for PWD, senior, pregnant, and emergency students.' : view === 'My Counter' ? 'Call the next student, complete service, and keep your lane moving.' : view === 'Recommendations' ? 'Staffing guidance based on queue volume and counter availability.' : view === 'Settings' ? 'Session and workspace preferences.' : view === 'History Logs' ? 'Review user activity and every queue event across the workspace.' : 'Get your queue number for the Accounting & Cashier’s Office.'}</p></div>
+            {view === 'Dashboard' ? <div className="flex gap-3"><select aria-label="Report period" value={period} onChange={e => setPeriod(e.target.value)} className={`${button} border border-line bg-surface-raised`}><option>Today</option><option>This week</option><option>This month</option></select><button onClick={exportReport} className={`${button} bg-brand text-white hover:bg-brand-deep`}><Icon name="download" className="h-4 w-4"/>Export report</button></div> : view === 'History Logs' ? <button onClick={exportHistoryLogs} className={`${button} bg-brand text-white hover:bg-brand-deep`}><Icon name="download" className="h-4 w-4"/>Export logs</button> : view === 'Queue Display' && <button className={`${button} border border-line bg-surface-raised`} onClick={() => setFullscreen(!fullscreen)}><Icon name="screen"/>{fullscreen ? 'Exit display mode' : 'Display mode'}</button>}
           </div>
 
           {['My Counter', 'Recommendations', 'Settings'].includes(view) && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-line bg-brand-wash p-5"><div><h2 className="text-xl font-bold text-brand">{view === 'My Counter' ? 'Cashier Control Panel' : view}</h2><p className="mt-1 text-sm text-ink-muted">{view === 'My Counter' ? 'Your workspace · Counter 1 · Regular lane' : view === 'Settings' ? 'Preview preferences and session controls' : 'Practical insights for smoother student service'}</p></div><span className="rounded-full bg-surface-raised px-3 py-1.5 text-xs font-semibold text-brand">{user.role} workspace</span></div>}
           {view === 'My Counter' && <MyCounterView counter={counters[0]} tickets={tickets.filter(ticket => !ticket.priority)} serviceMinutes={Math.floor((now.getTime() - (servingSince[1] || now.getTime())) / 60000)} called={counters[0].number === calledTicket} onCall={() => callNext(1)} onComplete={() => completeCounter(1)} onSkip={() => { const record = queueRows.find(row => row.number === counters[0].number); if (record) ticketAction(record, 'Skip'); }} onRecall={() => setNotice(`${counters[0].number}, please proceed to Counter 1.`)} onToggle={() => toggleCounter(1)} onNavigate={navigate}/>}
           {view === 'Recommendations' && <RecommendationsView priorityWaiting={priorityTickets.length} onNavigate={navigate}/>}
-          {view === 'Settings' && <SettingsView soundEnabled={soundEnabled} onSoundChange={setSoundEnabled} onNavigate={navigate} onExpire={() => endSession(true)}/>}
+          {view === 'Settings' && <SettingsView soundEnabled={soundEnabled} onSoundChange={enabled => { logCrud('Update', 'Settings', 'Announcement sound', `Preference set to ${enabled ? 'on' : 'off'}.`); setSoundEnabled(enabled); }} onNavigate={navigate} onExpire={() => endSession(true)}/>}
 
           {view === 'Queue List' && <QueueListView rows={queueRows} searchedRows={searchedRows} visibleRows={visibleRows} search={queueSearch} status={queueStatus} currentPage={currentPage} pageCount={pageCount} sort={queueSort} onSearch={value => { setQueueSearch(value); setQueuePage(1); }} onStatus={value => { setQueueStatus(value); setQueuePage(1); }} onPage={setQueuePage} onSort={key => setQueueSort(current => ({ key, direction: current.key === key && current.direction === 'ascending' ? 'descending' : 'ascending' }))} onAction={ticketAction} onClear={() => { setQueueSearch(''); setQueueStatus('All'); setQueuePage(1); }}/>}
 
@@ -232,13 +279,15 @@ function App() {
 
           {view === 'Counter Management' && <CounterManagementView counters={counters} activeCount={activeCounters.length} onAdd={addCounter} onCall={callNext} onToggle={toggleCounter} onComplete={completeCounter} onAssign={(id, name) => {
             const counter = counters.find(item => item.id === id);
-            if (counter?.number) { setNotice('Complete the current ticket before reassigning this counter.'); return; }
-            if (name && counters.some(item => item.id !== id && item.name === name)) { setNotice('This cashier is already assigned to another counter.'); return; }
+            if (counter?.number) { logCrud('Update', 'Counter', String(id), 'Could not change assignment while a ticket is in service.', 'Blocked'); setNotice('Complete the current ticket before reassigning this counter.'); return; }
+            if (name && counters.some(item => item.id !== id && item.name === name)) { logCrud('Update', 'Counter', String(id), 'Could not assign cashier because the cashier is assigned elsewhere.', 'Blocked'); setNotice('This cashier is already assigned to another counter.'); return; }
+            logCrud('Update', 'Counter', String(id), name ? `Assigned ${name} to the counter.` : 'Removed cashier assignment from the counter.');
             setCounters(current => current.map(item => item.id === id ? { ...item, name, status: name ? item.status : 'Offline', utilization: name ? item.utilization : 0 } : item));
           }}/>}
 
-          {view === 'Priority Counter' && <PriorityCounterView counter={priorityCounter} tickets={priorityTickets} activity={priorityLog} onCallNext={() => callNext(priorityCounter.id)} onRecall={() => logPriority(`${priorityCounter.number}, please proceed to Priority Counter ${priorityCounter.id}. Recalled.`)} onSkip={skipPriority} onComplete={() => completeCounter(priorityCounter.id)}/>}
+          {view === 'Priority Counter' && <PriorityCounterView counter={priorityCounter} tickets={priorityTickets} activity={priorityLog} onCallNext={() => callNext(priorityCounter.id)} onRecall={openPriorityRecall} onSkip={skipPriority} onComplete={() => completeCounter(priorityCounter.id)}/>}
           {view === 'Self-Service Kiosk' && <SelfServiceKioskView student={student} setStudent={setStudent} level={level} setLevel={setLevel} transaction={transaction} setTransaction={setTransaction} otherTransaction={otherTransaction} setOtherTransaction={setOtherTransaction} priority={priority} setPriority={setPriority} receipt={receipt} step={kioskStep} setStep={setKioskStep} transactions={transactions} tickets={tickets} now={now} onGenerate={generateTicket} onNewTicket={() => { setReceipt(null); setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setOtherTransaction(''); setPriority(false); setKioskStep(0); }}/>}
+          {view === 'History Logs' && user.role === 'Admin' && <HistoryLogsView entries={crudLogs}/>}
           <footer className="mt-7 flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-xs text-ink-muted"><span>© {now.getFullYear()} National Teachers College. All rights reserved.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-completed"/>UI prototype · Session-only mock data</span></footer>
         </main>
       </div>

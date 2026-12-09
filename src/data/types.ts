@@ -4,4 +4,6 @@ export type TicketRecord = Ticket & { name: string; status: TicketStatus };
 export type Counter = { id: number; number: string; name: string; transaction: string; priority: boolean; status: 'Active' | 'On Break' | 'Offline'; served: number; average: number; utilization: number; priorityType: string };
 export type Role = 'Admin' | 'Cashier';
 export type TransactionOption = { label: string; count: number; color: string };
-export type IconName = 'grid' | 'screen' | 'ticket' | 'clock' | 'users' | 'activity' | 'arrow' | 'chevron' | 'download' | 'bell' | 'check' | 'school' | 'help' | 'logout' | 'menu' | 'print' | 'eye';
+export type CrudOperation = 'Create' | 'Read' | 'Update' | 'Delete';
+export type CrudLogEntry = { id: string; timestamp: string; operation: CrudOperation; entity: string; record: string; result: 'Success' | 'Blocked'; actor: string; details: string };
+export type IconName = 'grid' | 'screen' | 'ticket' | 'clock' | 'users' | 'activity' | 'arrow' | 'chevron' | 'download' | 'bell' | 'check' | 'school' | 'help' | 'logout' | 'menu' | 'print' | 'eye' | 'history';
