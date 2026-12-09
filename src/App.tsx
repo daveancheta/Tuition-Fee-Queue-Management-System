@@ -22,6 +22,15 @@ const peakWait = Math.max(...hourly);
 const peakIndex = hourly.indexOf(peakWait);
 const waitY = (minutes: number) => 215 - (minutes / peakWait) * 150;
 const servedBase = transactions.reduce((sum, item) => sum + item.count, 0);
+const queueStorageKey = 'ntc-queue-state';
+function readQueueState() {
+  try {
+    const saved = localStorage.getItem(queueStorageKey);
+    if (!saved) return null;
+    const value = JSON.parse(saved) as { tickets?: Ticket[]; counters?: Counter[] };
+    return Array.isArray(value.tickets) && Array.isArray(value.counters) ? value : null;
+  } catch { return null; }
+}
 const adminNavigation: { name: string; icon: IconName }[] = [
   { name: 'Dashboard', icon: 'grid' }, { name: 'Queue Display', icon: 'screen' },
   { name: 'Counter Management', icon: 'users' }, { name: 'Priority Counter', icon: 'school' },
@@ -38,8 +47,9 @@ function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [view, setView] = useState('Dashboard');
   const [now, setNow] = useState(new Date());
-  const [tickets, setTickets] = useState(initialTickets);
-  const [counters, setCounters] = useState(initialCounters);
+  const [initialQueue] = useState(readQueueState);
+  const [tickets, setTickets] = useState(initialQueue?.tickets ?? initialTickets);
+  const [counters, setCounters] = useState(initialQueue?.counters ?? initialCounters);
   const [servingSince, setServingSince] = useState<Record<number, number>>(() => Object.fromEntries(initialCounters.filter(counter => counter.number).map(counter => [counter.id, Date.now()])));
   const [served, setServed] = useState(servedBase);
   const [period, setPeriod] = useState('Today');
@@ -65,6 +75,20 @@ function App() {
   const [queuePage, setQueuePage] = useState(1);
   const [queueSort, setQueueSort] = useState<{ key: 'number' | 'name' | 'student' | 'level' | 'transaction' | 'time' | 'status'; direction: 'ascending' | 'descending' }>({ key: 'time', direction: 'ascending' });
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => {
+    try { localStorage.setItem(queueStorageKey, JSON.stringify({ tickets, counters })); } catch { /* Queue stays available for this visit if storage is unavailable. */ }
+  }, [tickets, counters]);
+  useEffect(() => {
+    const syncQueue = () => {
+      const saved = readQueueState();
+      if (!saved) return;
+      setTickets(current => JSON.stringify(current) === JSON.stringify(saved.tickets) ? current : saved.tickets!);
+      setCounters(current => JSON.stringify(current) === JSON.stringify(saved.counters) ? current : saved.counters!);
+    };
+    const timer = window.setInterval(syncQueue, 1000);
+    window.addEventListener('storage', syncQueue);
+    return () => { window.clearInterval(timer); window.removeEventListener('storage', syncQueue); };
+  }, []);
   useEffect(() => { try { localStorage.setItem('ntc-crud-logs', JSON.stringify(crudLogs)); } catch { /* Logs remain available for this visit if browser storage is unavailable. */ } }, [crudLogs]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => {
