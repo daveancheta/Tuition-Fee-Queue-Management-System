@@ -40,10 +40,10 @@ const adminNavigation: { name: string; icon: IconName }[] = [
   { name: 'Queue List', icon: 'menu' }, { name: 'Self-Service Kiosk', icon: 'screen' },
   { name: 'History Logs', icon: 'history' }, { name: 'Recommendations', icon: 'activity' }, { name: 'Settings', icon: 'help' },
 ];
-const cashierNavigation: { name: string; icon: IconName }[] = [{ name: 'My Counter', icon: 'screen' }, { name: 'Queue List', icon: 'menu' }, { name: 'Priority Counter', icon: 'school' }];
+const cashierNavigation: { name: string; icon: IconName }[] = [{ name: 'My Counter', icon: 'screen' }, { name: 'Queue List', icon: 'menu' }];
 
 function App() {
-  const [user, setUser] = useState<{ name: string; role: Role } | null>(null);
+  const [user, setUser] = useState<{ name: string; role: Role; counterId?: number } | null>(null);
   const [expired, setExpired] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -131,7 +131,7 @@ function App() {
       const target = event.target as HTMLElement | null;
       if (event.key.toLowerCase() !== 'n' || event.altKey || event.ctrlKey || event.metaKey || target?.matches('input, textarea, select, button, [contenteditable="true"]')) return;
       event.preventDefault();
-      const ownCounter = counters.find(counter => counter.id === (counter.priority ? 3 : 1));
+      const ownCounter = counters.find(counter => counter.id === user.counterId);
       if (ownCounter) callNext(ownCounter.id);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -141,6 +141,7 @@ function App() {
   const filtered = tickets.filter(t => levelFilter === 'All levels' || t.level === levelFilter);
   const factor = period === 'This week' ? 5 : period === 'This month' ? 21 : 1;
   const activeCounters = counters.filter(c => c.status === 'Active');
+  const cashierCounter = counters.find(counter => counter.id === user?.counterId) ?? counters[0];
   const priorityCounter = counters.find(c => c.priority)!;
   const priorityTickets = tickets.filter(t => t.priority);
   const utilization = activeCounters.length ? Math.round(activeCounters.reduce((sum, c) => sum + c.utilization, 0) / activeCounters.length) : 0;
@@ -168,10 +169,14 @@ function App() {
     window.setTimeout(() => setCalledTicket(current => current === number ? '' : current), 1200);
   }
   function ticketAction(record: TicketRecord, action: 'Call' | 'Skip' | 'Cancel') {
+    if (user?.role === 'Cashier' && record.priority !== counters.find(counter => counter.id === user.counterId)?.priority) {
+      setNotice('You can only manage tickets in your assigned counter lane.');
+      return;
+    }
     if (action === 'Call') {
       const serving = counters.find(c => c.number === record.number);
       if (serving) { logCrud('Read', 'Queue ticket', record.number, `Recall requested at Counter ${serving.id}.`); setNotice(`${record.number}, please proceed to Counter ${serving.id}.`); return; }
-      const matching = activeCounters.filter(c => c.priority === record.priority && (user?.role !== 'Cashier' || c.id === (record.priority ? 3 : 1)));
+      const matching = activeCounters.filter(c => c.priority === record.priority && (user?.role !== 'Cashier' || c.id === user.counterId));
       const counter = matching.find(c => !c.number) || matching[0];
       if (!counter) { logCrud('Update', 'Queue ticket', record.number, 'Could not call ticket because no active counter is available.', 'Blocked'); setNotice('Open a counter for this lane before calling a student.'); return; }
       if (counter.number) {
@@ -219,7 +224,8 @@ function App() {
     setCounters(current => current.map(c => c.id === id ? { ...c, status: c.status === 'Active' ? 'Offline' : 'Active', utilization: c.status === 'Active' ? 0 : 95 } : c));
   }
   function callNext(id: number) {
-    const counter = counters.find(c => c.id === id)!;
+    const counter = counters.find(c => c.id === id);
+    if (!counter || (user?.role === 'Cashier' && id !== user.counterId)) { setNotice('You can only serve tickets at your assigned counter.'); return; }
     if (counter.status !== 'Active') { logCrud('Update', 'Counter', String(id), 'Could not call next because the counter is not active.', 'Blocked'); setNotice('Open this counter before calling a student.'); return; }
     const next = tickets.find(t => counter.priority ? t.priority : !t.priority);
     if (!next) { logCrud('Read', 'Queue ticket', counter.priority ? 'Priority lane' : 'Regular lane', 'Checked for the next waiting ticket; queue is empty.'); setNotice('No students waiting for this lane.'); return; }
@@ -296,7 +302,7 @@ function App() {
     logCrud('Delete', 'Session', user?.name || 'Current session', isExpired ? 'Session ended from the expiry preview.' : 'User logged out.');
     setUser(null); setExpired(isExpired); setLogoutOpen(false); setProfileOpen(false); setMobileNav(false); setFullscreen(false); setNotice('');
   }
-  if (!user) return <LoginScreen expired={expired} onLogin={role => { const actor = `Maria Santos (${role})`; logCrud('Create', 'Session', actor, `Signed in with ${role} role.`, 'Success', actor); logCrud('Read', role === 'Admin' ? 'Dashboard' : 'Counter', role === 'Admin' ? 'Overview' : 'Assigned counter', `Loaded ${role === 'Admin' ? 'Dashboard' : 'My Counter'} workspace.`, 'Success', actor); setUser({ name: 'Maria Santos', role }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
+  if (!user) return <LoginScreen expired={expired} counters={counters} onLogin={(role, counterId) => { const name = role === 'Cashier' ? `Cashier ${counterId}` : 'Maria Santos'; const actor = `${name} (${role})`; if (role === 'Cashier' && counterId) setCounters(current => current.map(counter => counter.id === counterId && !counter.name ? { ...counter, name } : counter)); logCrud('Create', 'Session', actor, `Signed in with ${role} role${counterId ? ` at Counter ${counterId}` : ''}.`, 'Success', actor); logCrud('Read', role === 'Admin' ? 'Dashboard' : 'Counter', role === 'Admin' ? 'Overview' : `Counter ${counterId}`, `Loaded ${role === 'Admin' ? 'Dashboard' : 'My Counter'} workspace.`, 'Success', actor); setUser({ name, role, counterId }); setExpired(false); setView(role === 'Admin' ? 'Dashboard' : 'My Counter'); }}/>;
   return (
     <div className={`min-h-screen overflow-x-hidden bg-surface font-sans text-ink ${fullscreen && view === 'Queue Display' ? 'queue-display-tv' : ''}`}>
       {!fullscreen && <Sidebar items={user.role === 'Admin' ? adminNavigation : cashierNavigation} activeView={view} mobileOpen={mobileNav} onNavigate={navigate} onHelp={() => setNotice('For assistance, visit the Accounting Office, Ground Floor, or call (02) 8734-5601.')} />}
@@ -315,8 +321,8 @@ function App() {
             {view === 'Dashboard' ? <div className="flex gap-3"><select aria-label="Report period" value={period} onChange={e => setPeriod(e.target.value)} className={`${button} border border-line bg-surface-raised`}><option>Today</option><option>This week</option><option>This month</option></select><button onClick={exportReport} className={`${button} bg-brand text-white hover:bg-brand-deep`}><Icon name="download" className="h-4 w-4"/>Export report</button></div> : view === 'History Logs' ? <button onClick={exportHistoryLogs} className={`${button} bg-brand text-white hover:bg-brand-deep`}><Icon name="download" className="h-4 w-4"/>Export logs</button> : view === 'Queue Display' && <button className={`${button} border border-line bg-surface-raised`} onClick={() => setFullscreen(!fullscreen)}><Icon name="screen"/>{fullscreen ? 'Exit display mode' : 'Display mode'}</button>}
           </div>
 
-          {['My Counter', 'Recommendations', 'Settings'].includes(view) && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-line bg-brand-wash p-5"><div><h2 className="text-xl font-bold text-brand">{view === 'My Counter' ? 'Cashier Control Panel' : view}</h2><p className="mt-1 text-sm text-ink-muted">{view === 'My Counter' ? 'Your workspace · Counter 1 · Regular lane' : view === 'Settings' ? 'Preview preferences and session controls' : 'Practical insights for smoother student service'}</p></div><span className="rounded-full bg-surface-raised px-3 py-1.5 text-xs font-semibold text-brand">{user.role} workspace</span></div>}
-          {view === 'My Counter' && <MyCounterView counter={counters[0]} tickets={tickets.filter(ticket => !ticket.priority)} serviceMinutes={Math.floor((now.getTime() - (servingSince[1] || now.getTime())) / 60000)} called={counters[0].number === calledTicket} onCall={() => callNext(1)} onComplete={() => completeCounter(1)} onSkip={() => { const record = queueRows.find(row => row.number === counters[0].number); if (record) ticketAction(record, 'Skip'); }} onRecall={() => setNotice(`${counters[0].number}, please proceed to Counter 1.`)} onToggle={() => toggleCounter(1)} onNavigate={navigate}/>}
+          {['My Counter', 'Recommendations', 'Settings'].includes(view) && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-line bg-brand-wash p-5"><div><h2 className="text-xl font-bold text-brand">{view === 'My Counter' ? 'Cashier Control Panel' : view}</h2><p className="mt-1 text-sm text-ink-muted">{view === 'My Counter' ? `Your workspace · Counter ${cashierCounter.id} · ${cashierCounter.priority ? 'Priority' : 'Regular'} lane` : view === 'Settings' ? 'Preview preferences and session controls' : 'Practical insights for smoother student service'}</p></div><span className="rounded-full bg-surface-raised px-3 py-1.5 text-xs font-semibold text-brand">{user.role} workspace</span></div>}
+          {view === 'My Counter' && <MyCounterView counter={cashierCounter} tickets={tickets.filter(ticket => ticket.priority === cashierCounter.priority)} serviceMinutes={Math.floor((now.getTime() - (servingSince[cashierCounter.id] || now.getTime())) / 60000)} called={cashierCounter.number === calledTicket} onCall={() => callNext(cashierCounter.id)} onComplete={() => completeCounter(cashierCounter.id)} onSkip={() => { const record = queueRows.find(row => row.number === cashierCounter.number); if (record) ticketAction(record, 'Skip'); }} onRecall={() => setNotice(`${cashierCounter.number}, please proceed to Counter ${cashierCounter.id}.`)} onToggle={() => toggleCounter(cashierCounter.id)} onNavigate={navigate}/>}
           {view === 'Recommendations' && <RecommendationsView priorityWaiting={priorityTickets.length} onNavigate={navigate}/>}
           {view === 'Settings' && <SettingsView soundEnabled={soundEnabled} onSoundChange={enabled => { logCrud('Update', 'Settings', 'Announcement sound', `Preference set to ${enabled ? 'on' : 'off'}.`); setSoundEnabled(enabled); }} announcementRepeats={announcementRepeats} onAnnouncementRepeatsChange={setAnnouncementRepeats} onTestAnnouncement={() => { if (!speakAnnouncement('Regular queue number 18, please proceed to counter 1.', announcementRepeats)) setNotice('Speech announcements are not supported by this browser.'); }} onNavigate={navigate} onExpire={() => endSession(true)}/>}
 

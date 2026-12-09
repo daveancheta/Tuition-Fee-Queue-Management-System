@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Role } from '../../data/types';
+import type { Counter, Role } from '../../data/types';
 import Icon from '../../components/ui/Icon';
 import { button, panel } from '../../lib/styles';
 
-export default function LoginScreen({ expired, onLogin }: { expired: boolean; onLogin: (role: Role) => void }) {
+export default function LoginScreen({ expired, counters, onLogin }: { expired: boolean; counters: Counter[]; onLogin: (role: Role, counterId?: number) => void }) {
   const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [role, setRole] = useState<Role>(() => { try { return localStorage.getItem('ntc-demo-role') === 'Cashier' ? 'Cashier' : 'Admin'; } catch { return 'Admin'; } });
   const [username, setUsername] = useState(() => { try { return localStorage.getItem('ntc-demo-username') || ''; } catch { return ''; } });
@@ -21,10 +21,13 @@ export default function LoginScreen({ expired, onLogin }: { expired: boolean; on
     e.preventDefault(); setLoading(true); setError(false);
     timer.current = setTimeout(() => {
       setLoading(false);
-      const valid = (role === 'Admin' ? ['admin', 'NTC-001'] : ['cashier', 'NTC-002']).some(value => value.toLowerCase() === username.trim().toLowerCase()) && password === 'demo123';
+      const normalizedUsername = username.trim().toLowerCase();
+      const cashierMatch = normalizedUsername.match(/^cashier\s*([1-5])$/) ?? (normalizedUsername === 'ntc-002' ? ['ntc-002', '1'] : normalizedUsername.match(/^ntc-00([2-6])$/)?.map((value, index) => index === 1 ? String(Number(value) - 1) : value));
+      const cashierCounterId = role === 'Cashier' && cashierMatch ? Number(cashierMatch[1]) : undefined;
+      const valid = (role === 'Admin' ? ['admin', 'ntc-001'].includes(normalizedUsername) : !!cashierCounterId && counters.some(counter => counter.id === cashierCounterId)) && password === 'demo123';
       if (!valid) { setError(true); return; }
       try { if (remember) { localStorage.setItem('ntc-demo-username', username.trim()); localStorage.setItem('ntc-demo-role', role); } else { localStorage.removeItem('ntc-demo-username'); localStorage.removeItem('ntc-demo-role'); } } catch { /* Remembering is optional when storage is unavailable. */ }
-      setPassword(''); onLogin(role);
+      setPassword(''); onLogin(role, cashierCounterId);
     }, 850);
   }
   return <div className="flex min-h-screen overflow-x-hidden flex-col items-center justify-center bg-surface px-4 py-8 font-sans text-ink">
@@ -37,7 +40,7 @@ export default function LoginScreen({ expired, onLogin }: { expired: boolean; on
           {mode === 'login' ? <form onSubmit={submit}>
             {expired && <div role="status" className="mb-5 rounded-md border border-accent-bright bg-priority-wash p-3 text-sm text-priority">Session expired, please log in again</div>}
             <div role="tablist" aria-label="Login role" className="mb-6 grid grid-cols-2 gap-1 rounded-md bg-surface-inset p-1">{(['Admin', 'Cashier'] as const).map(value => <button type="button" role="tab" aria-selected={role === value} disabled={loading} onClick={() => { setRole(value); setError(false); }} key={value} className={`${button} ${role === value ? 'bg-surface-raised text-brand shadow-sm' : 'text-ink-muted'}`}>{value === 'Admin' ? <Icon name="school" className="h-4 w-4"/> : <Icon name="users" className="h-4 w-4"/>}{value}</button>)}</div>
-            <label htmlFor="login-username" className="block text-sm font-semibold">Username or Employee ID</label><input id="login-username" autoComplete="username" required disabled={loading} value={username} onChange={e => { setUsername(e.target.value); setError(false); }} placeholder="Enter your username or ID" className={`${field} mb-5`} aria-invalid={error} aria-describedby={error ? 'login-error' : undefined}/>
+            <label htmlFor="login-username" className="block text-sm font-semibold">Username or Employee ID</label><input id="login-username" autoComplete="username" required disabled={loading} value={username} onChange={e => { setUsername(e.target.value); setError(false); }} placeholder={role === 'Cashier' ? 'e.g. cashier1' : 'Enter your username or ID'} className={`${field} ${role === 'Cashier' ? 'mb-1' : 'mb-5'}`} aria-invalid={error} aria-describedby={error ? 'login-error' : undefined}/>
             <label htmlFor="login-password" className="block text-sm font-semibold">Password</label><div className="relative"><input id="login-password" autoComplete="current-password" type={showPassword ? 'text' : 'password'} required disabled={loading} value={password} onChange={e => { setPassword(e.target.value); setError(false); }} placeholder="Enter your password" className={`${field} pr-14`} aria-invalid={error} aria-describedby={error ? 'login-error' : undefined}/><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} className={`${button} absolute bottom-0.5 right-1 px-3 text-ink-muted`}><Icon name="eye"/>{showPassword && <span className="absolute h-0.5 w-6 -rotate-45 bg-ink-muted"/>}</button></div>
             {error && <p id="login-error" role="alert" className="mt-3 text-sm text-cancelled">Invalid username or password</p>}
             <div className="my-4 flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-muted"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="h-4 w-4 accent-brand"/>Remember me</label><button type="button" onClick={() => { setMode('reset'); setError(false); }} className={`${button} px-0 text-brand`}>Forgot password?</button></div>
