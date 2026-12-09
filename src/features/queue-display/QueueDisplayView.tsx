@@ -1,12 +1,26 @@
+import { useEffect, useRef } from 'react';
 import type { Counter, Ticket } from '../../data/types';
 import Icon from '../../components/ui/Icon';
 import CounterCard from '../../components/ui/CounterCard';
 import { button, panel } from '../../lib/styles';
+import { speakAnnouncement } from '../../lib/speech';
 
-export default function QueueDisplayView({ fullscreen, onExit, time, now, activeCounters, tickets, calledTicket, servingSince, onCallNext }: {
+export default function QueueDisplayView({ fullscreen, onExit, time, now, activeCounters, tickets, calledTicket, servingSince, onCallNext, soundEnabled, announcementRepeats }: {
   fullscreen: boolean; onExit: () => void; time: string; now: Date; activeCounters: Counter[]; tickets: Ticket[];
-  calledTicket: string; servingSince: Record<number, number>; onCallNext: (id: number) => void;
+  calledTicket: string; servingSince: Record<number, number>; onCallNext: (id: number) => void; soundEnabled: boolean; announcementRepeats: number;
 }) {
+  const previousNumbers = useRef(new Map(activeCounters.map(counter => [counter.id, counter.number])));
+  useEffect(() => {
+    for (const counter of activeCounters) {
+      const previous = previousNumbers.current.get(counter.id) ?? '';
+      previousNumbers.current.set(counter.id, counter.number);
+      if (!soundEnabled || !counter.number || counter.number === previous) continue;
+      const match = counter.number.match(/^([RP])-(\d+)$/i);
+      const lane = counter.priority || match?.[1]?.toUpperCase() === 'P' ? 'Priority' : 'Regular';
+      const number = match ? Number(match[2]) : counter.number;
+      speakAnnouncement(`${lane} queue number ${number}, please proceed to counter ${counter.id}.`, announcementRepeats);
+    }
+  }, [activeCounters, soundEnabled, announcementRepeats]);
   return <div aria-live="polite">
     {fullscreen && <button onClick={onExit} className={`${button} fixed right-6 top-6 z-20 border border-line bg-surface-raised text-ink`}>Exit display</button>}
     <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-line px-2 py-5"><div className="flex items-center gap-3"><img src="/ntc-logo.png" alt="" className="h-12 w-12 rounded-md border border-line bg-white p-0.5 object-contain"/><div><p className="text-caption font-semibold text-ink-muted">NATIONAL TEACHERS COLLEGE</p><h2 className="mt-1 text-title font-semibold">Accounting & Cashier’s Office</h2></div></div><div className="text-right"><div className="font-display text-display tabular-nums">{time}</div><p className="mt-1 text-caption text-ink-muted">{now.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p></div></div>

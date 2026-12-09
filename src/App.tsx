@@ -17,12 +17,15 @@ import Sidebar from './components/ui/Sidebar';
 import CounterCard from './components/ui/CounterCard';
 import { button, panel } from './lib/styles';
 import { formatTime } from './lib/formatters';
+import { speakAnnouncement } from './lib/speech';
 
 const peakWait = Math.max(...hourly);
 const peakIndex = hourly.indexOf(peakWait);
 const waitY = (minutes: number) => 215 - (minutes / peakWait) * 150;
 const servedBase = transactions.reduce((sum, item) => sum + item.count, 0);
 const queueStorageKey = 'ntc-queue-state';
+const announcementStorageKey = 'ntc-voice-announcements';
+const announcementRepeatsStorageKey = 'ntc-voice-announcement-repeats';
 function readQueueState() {
   try {
     const saved = localStorage.getItem(queueStorageKey);
@@ -44,7 +47,12 @@ function App() {
   const [expired, setExpired] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try { return localStorage.getItem(announcementStorageKey) !== 'false'; } catch { return true; }
+  });
+  const [announcementRepeats, setAnnouncementRepeats] = useState(() => {
+    try { const count = Number(localStorage.getItem(announcementRepeatsStorageKey)); return Number.isInteger(count) && count >= 1 && count <= 5 ? count : 1; } catch { return 1; }
+  });
   const [view, setView] = useState('Dashboard');
   const [now, setNow] = useState(new Date());
   const [initialQueue] = useState(readQueueState);
@@ -78,6 +86,23 @@ function App() {
   useEffect(() => {
     try { localStorage.setItem(queueStorageKey, JSON.stringify({ tickets, counters })); } catch { /* Queue stays available for this visit if storage is unavailable. */ }
   }, [tickets, counters]);
+  useEffect(() => {
+    try { localStorage.setItem(announcementStorageKey, String(soundEnabled)); } catch { /* Preference stays available for this visit if storage is unavailable. */ }
+  }, [soundEnabled]);
+  useEffect(() => {
+    try { localStorage.setItem(announcementRepeatsStorageKey, String(announcementRepeats)); } catch { /* Preference stays available for this visit if storage is unavailable. */ }
+  }, [announcementRepeats]);
+  useEffect(() => {
+    const syncPreference = (event: StorageEvent) => {
+      if (event.key === announcementStorageKey && event.newValue !== null) setSoundEnabled(event.newValue !== 'false');
+      if (event.key === announcementRepeatsStorageKey && event.newValue !== null) {
+        const count = Number(event.newValue);
+        if (Number.isInteger(count) && count >= 1 && count <= 5) setAnnouncementRepeats(count);
+      }
+    };
+    window.addEventListener('storage', syncPreference);
+    return () => window.removeEventListener('storage', syncPreference);
+  }, []);
   useEffect(() => {
     const syncQueue = () => {
       const saved = readQueueState();
@@ -293,13 +318,13 @@ function App() {
           {['My Counter', 'Recommendations', 'Settings'].includes(view) && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-line bg-brand-wash p-5"><div><h2 className="text-xl font-bold text-brand">{view === 'My Counter' ? 'Cashier Control Panel' : view}</h2><p className="mt-1 text-sm text-ink-muted">{view === 'My Counter' ? 'Your workspace · Counter 1 · Regular lane' : view === 'Settings' ? 'Preview preferences and session controls' : 'Practical insights for smoother student service'}</p></div><span className="rounded-full bg-surface-raised px-3 py-1.5 text-xs font-semibold text-brand">{user.role} workspace</span></div>}
           {view === 'My Counter' && <MyCounterView counter={counters[0]} tickets={tickets.filter(ticket => !ticket.priority)} serviceMinutes={Math.floor((now.getTime() - (servingSince[1] || now.getTime())) / 60000)} called={counters[0].number === calledTicket} onCall={() => callNext(1)} onComplete={() => completeCounter(1)} onSkip={() => { const record = queueRows.find(row => row.number === counters[0].number); if (record) ticketAction(record, 'Skip'); }} onRecall={() => setNotice(`${counters[0].number}, please proceed to Counter 1.`)} onToggle={() => toggleCounter(1)} onNavigate={navigate}/>}
           {view === 'Recommendations' && <RecommendationsView priorityWaiting={priorityTickets.length} onNavigate={navigate}/>}
-          {view === 'Settings' && <SettingsView soundEnabled={soundEnabled} onSoundChange={enabled => { logCrud('Update', 'Settings', 'Announcement sound', `Preference set to ${enabled ? 'on' : 'off'}.`); setSoundEnabled(enabled); }} onNavigate={navigate} onExpire={() => endSession(true)}/>}
+          {view === 'Settings' && <SettingsView soundEnabled={soundEnabled} onSoundChange={enabled => { logCrud('Update', 'Settings', 'Announcement sound', `Preference set to ${enabled ? 'on' : 'off'}.`); setSoundEnabled(enabled); }} announcementRepeats={announcementRepeats} onAnnouncementRepeatsChange={setAnnouncementRepeats} onTestAnnouncement={() => { if (!speakAnnouncement('Regular queue number 18, please proceed to counter 1.', announcementRepeats)) setNotice('Speech announcements are not supported by this browser.'); }} onNavigate={navigate} onExpire={() => endSession(true)}/>}
 
           {view === 'Queue List' && <QueueListView rows={queueRows} searchedRows={searchedRows} visibleRows={visibleRows} search={queueSearch} status={queueStatus} currentPage={currentPage} pageCount={pageCount} sort={queueSort} onSearch={value => { setQueueSearch(value); setQueuePage(1); }} onStatus={value => { setQueueStatus(value); setQueuePage(1); }} onPage={setQueuePage} onSort={key => setQueueSort(current => ({ key, direction: current.key === key && current.direction === 'ascending' ? 'descending' : 'ascending' }))} onAction={ticketAction} onClear={() => { setQueueSearch(''); setQueueStatus('All'); setQueuePage(1); }}/>}
 
           {view === 'Dashboard' && <DashboardView activeCounters={activeCounters} counters={counters} tickets={tickets} served={served} factor={factor} utilization={utilization} peakWait={peakWait} peakIndex={peakIndex} waitY={waitY} hourly={hourly} transactions={transactions} servedBase={servedBase} filtered={filtered} levelFilter={levelFilter} setLevelFilter={setLevelFilter} navigate={navigate} callNext={callNext}/>}
 
-          {view === 'Queue Display' && <QueueDisplayView fullscreen={fullscreen} onExit={() => setFullscreen(false)} time={time} now={now} activeCounters={activeCounters} tickets={tickets} calledTicket={calledTicket} servingSince={servingSince} onCallNext={callNext}/>}
+          {view === 'Queue Display' && <QueueDisplayView fullscreen={fullscreen} onExit={() => setFullscreen(false)} time={time} now={now} activeCounters={activeCounters} tickets={tickets} calledTicket={calledTicket} servingSince={servingSince} onCallNext={callNext} soundEnabled={soundEnabled} announcementRepeats={announcementRepeats}/>}
 
           {view === 'Counter Management' && <CounterManagementView counters={counters} activeCount={activeCounters.length} onAdd={addCounter} onCall={callNext} onToggle={toggleCounter} onComplete={completeCounter} onAssign={(id, name) => {
             const counter = counters.find(item => item.id === id);
