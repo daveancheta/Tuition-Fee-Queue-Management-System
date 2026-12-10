@@ -260,6 +260,13 @@ function App() {
     logCrud('Create', 'Counter', String(id), 'Added a new counter.');
     setNotice(`Counter ${id} added. Assign a cashier to get started.`);
   }
+  function setPriorityCounter(id: number) {
+    const counter = counters.find(c => c.id === id);
+    if (!counter || counter.priority || counter.number) return;
+    setCounters(current => current.map(c => ({ ...c, priority: c.id === id })));
+    logCrud('Update', 'Counter', String(id), 'Assigned the priority service lane.');
+    setNotice(`Counter ${id} is now the priority counter.`);
+  }
   function generateTicket(e: React.FormEvent) {
     e.preventDefault();
     const allNumbers = records.map(r => r.number);
@@ -332,7 +339,7 @@ function App() {
 
           {view === 'Queue Display' && <QueueDisplayView fullscreen={fullscreen} onExit={() => setFullscreen(false)} time={time} now={now} activeCounters={activeCounters} tickets={tickets} calledTicket={calledTicket} servingSince={servingSince} onCallNext={callNext} soundEnabled={soundEnabled} announcementRepeats={announcementRepeats}/>}
 
-          {view === 'Counter Management' && <CounterManagementView counters={counters} activeCount={activeCounters.length} onAdd={addCounter} onCall={callNext} onToggle={toggleCounter} onComplete={completeCounter} onAssign={(id, name) => {
+          {view === 'Counter Management' && <CounterManagementView counters={counters} activeCount={activeCounters.length} onAdd={addCounter} onCall={callNext} onToggle={toggleCounter} onComplete={completeCounter} onSetPriority={setPriorityCounter} onAssign={(id, name) => {
             const counter = counters.find(item => item.id === id);
             if (counter?.number) { logCrud('Update', 'Counter', String(id), 'Could not change assignment while a ticket is in service.', 'Blocked'); setNotice('Complete the current ticket before reassigning this counter.'); return; }
             if (name && counters.some(item => item.id !== id && item.name === name)) { logCrud('Update', 'Counter', String(id), 'Could not assign cashier because the cashier is assigned elsewhere.', 'Blocked'); setNotice('This cashier is already assigned to another counter.'); return; }
