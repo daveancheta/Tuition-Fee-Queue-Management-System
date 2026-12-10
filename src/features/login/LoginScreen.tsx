@@ -31,7 +31,7 @@ export default function LoginScreen({ expired, counters, onLogin }: { expired: b
     }, 850);
   }
   return <div className="flex min-h-screen overflow-x-hidden flex-col items-center justify-center bg-surface px-4 py-8 font-sans text-ink">
-    <div className="mb-7 flex w-full max-w-[520px] items-center gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white p-0.5"><img src="/ntc-logo.png" alt="" className="h-full w-full object-contain"/></div><div><p className="text-sm font-bold tracking-wide text-brand">NATIONAL TEACHERS COLLEGE</p><p className="mt-1 text-xs text-ink-muted">Accounting & Cashier’s Office</p></div></div>
+    <div className="mb-7 flex w-full max-w-[520px] items-center gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white p-0.5"><img src={`${import.meta.env.BASE_URL}ntc-logo.png`} alt="" className="h-full w-full object-contain"/></div><div><p className="text-sm font-bold tracking-wide text-brand">NATIONAL TEACHERS COLLEGE</p><p className="mt-1 text-xs text-ink-muted">Accounting & Cashier’s Office</p></div></div>
     <main className="flex w-full items-center justify-center">
       <div className="w-full max-w-[520px]"><div className="mb-4 text-caption font-semibold text-ink-muted">STAFF PORTAL</div>
         <section className={`${panel} p-6 md:p-8`}>
