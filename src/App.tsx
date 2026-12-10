@@ -142,7 +142,7 @@ function App() {
   const factor = period === 'This week' ? 5 : period === 'This month' ? 21 : 1;
   const activeCounters = counters.filter(c => c.status === 'Active');
   const cashierCounter = counters.find(counter => counter.id === user?.counterId) ?? counters[0];
-  const priorityCounter = counters.find(c => c.priority)!;
+  const priorityCounters = counters.filter(c => c.priority);
   const priorityTickets = tickets.filter(t => t.priority);
   const utilization = activeCounters.length ? Math.round(activeCounters.reduce((sum, c) => sum + c.utilization, 0) / activeCounters.length) : 0;
   const queueRows = records.map(record => ({
@@ -244,12 +244,13 @@ function App() {
     if (counter.priority) logPriority(`${next.number}, please proceed to Counter ${id}.`);
     else setNotice(`${next.number}, please proceed to Counter ${id}.`);
   }
-  function skipPriority() {
-    if (!priorityCounter.number) return;
+  function skipPriority(id: number) {
+    const priorityCounter = counters.find(c => c.id === id && c.priority);
+    if (!priorityCounter?.number) return;
     const skipped: Ticket = records.find(r => r.number === priorityCounter.number) || { number: priorityCounter.number, student: 'Returning student', level: 'College', transaction: priorityCounter.transaction, priority: true, priorityType: priorityCounter.priorityType, time };
     archiveTicket(priorityCounter.number, 'Waiting');
     setTickets(current => [...current, skipped]);
-    setCounters(current => current.map(c => c.priority ? { ...c, number: '', transaction: '', priorityType: '' } : c));
+    setCounters(current => current.map(c => c.id === id ? { ...c, number: '', transaction: '', priorityType: '' } : c));
     logCrud('Update', 'Queue ticket', skipped.number, 'Skipped and moved to the end of the priority queue.');
     logCrud('Update', 'Counter', String(priorityCounter.id), `Cleared skipped ticket ${skipped.number}.`);
     logPriority(`${skipped.number} skipped and moved to the end of the priority queue.`);
@@ -262,10 +263,11 @@ function App() {
   }
   function setPriorityCounter(id: number) {
     const counter = counters.find(c => c.id === id);
-    if (!counter || counter.priority || counter.number) return;
-    setCounters(current => current.map(c => ({ ...c, priority: c.id === id })));
-    logCrud('Update', 'Counter', String(id), 'Assigned the priority service lane.');
-    setNotice(`Counter ${id} is now the priority counter.`);
+    if (!counter || counter.number) return;
+    const isPriority = !counter.priority;
+    setCounters(current => current.map(c => c.id === id ? { ...c, priority: isPriority } : c));
+    logCrud('Update', 'Counter', String(id), `Set the counter to the ${isPriority ? 'priority' : 'regular'} service lane.`);
+    setNotice(`Counter ${id} is now a ${isPriority ? 'priority' : 'regular'} counter.`);
   }
   function generateTicket(e: React.FormEvent) {
     e.preventDefault();
@@ -294,9 +296,11 @@ function App() {
     const link = document.createElement('a'); link.href = url; link.download = 'ntc-history-logs.csv'; link.click(); URL.revokeObjectURL(url);
     setNotice('History logs exported.');
   }
-  function openPriorityRecall() {
-    logCrud('Update', 'Queue ticket', priorityCounter.number, `Recall announcement sent from Priority Counter ${priorityCounter.id}.`);
-    logPriority(`${priorityCounter.number}, please proceed to Priority Counter ${priorityCounter.id}. Recalled.`);
+  function openPriorityRecall(id: number) {
+    const counter = counters.find(c => c.id === id && c.priority);
+    if (!counter?.number) return;
+    logCrud('Update', 'Queue ticket', counter.number, `Recall announcement sent from Priority Counter ${id}.`);
+    logPriority(`${counter.number}, please proceed to Priority Counter ${id}. Recalled.`);
   }
   const navigate = (name: string) => {
     const allowed = user?.role === 'Cashier' ? cashierNavigation.map(item => item.name) : [...adminNavigation.map(item => item.name), 'Self-Service Kiosk'];
@@ -347,7 +351,7 @@ function App() {
             setCounters(current => current.map(item => item.id === id ? { ...item, name, status: name ? item.status : 'Offline', utilization: name ? item.utilization : 0 } : item));
           }}/>}
 
-          {view === 'Priority Counter' && <PriorityCounterView counter={priorityCounter} tickets={priorityTickets} activity={priorityLog} onCallNext={() => callNext(priorityCounter.id)} onRecall={openPriorityRecall} onSkip={skipPriority} onComplete={() => completeCounter(priorityCounter.id)}/>}
+          {view === 'Priority Counter' && <PriorityCounterView counters={priorityCounters} tickets={priorityTickets} activity={priorityLog} onCallNext={callNext} onRecall={openPriorityRecall} onSkip={skipPriority} onComplete={completeCounter}/>}
           {view === 'Self-Service Kiosk' && <SelfServiceKioskView student={student} setStudent={setStudent} level={level} setLevel={setLevel} transaction={transaction} setTransaction={setTransaction} otherTransaction={otherTransaction} setOtherTransaction={setOtherTransaction} priority={priority} setPriority={setPriority} receipt={receipt} step={kioskStep} setStep={setKioskStep} transactions={transactions} tickets={tickets} now={now} onGenerate={generateTicket} onNewTicket={() => { setReceipt(null); setStudent(''); setLevel('College'); setTransaction('Tuition Payment'); setOtherTransaction(''); setPriority(false); setKioskStep(0); }}/>}
           {view === 'History Logs' && user.role === 'Admin' && <HistoryLogsView entries={crudLogs}/>}
           <footer className="mt-7 flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-xs text-ink-muted"><span>© {now.getFullYear()} National Teachers College. All rights reserved.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-completed"/>UI prototype · Session-only mock data</span></footer>
